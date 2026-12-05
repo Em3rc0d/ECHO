@@ -296,9 +296,9 @@ environmental false-positive profile      OPEN
 hard-negative mining iteration            OPEN
 field/OOD acceptance policy               OPEN
 operating-envelope freeze                 OPEN
-VMT camera lab emulator                 SOURCE BUILT / ALERT PATH WIRED / DOCKER ACCEPTANCE PENDING
+VMT camera lab emulator                   RUNTIME ACCEPTED / 4-SOURCE CPU PROFILE
 real VMT camera access                     EXTERNAL / NOT PROVIDED
-Operator PWA + simulated push              SOURCE-TESTED / DOCKER ACCEPTANCE PENDING
+Operator PWA + simulated alerts            RUNTIME ACCEPTED / PHYSICAL WEB PUSH PENDING
 MVP-002 build                              BLOCKED
 MK2                                       GATED
 ```
@@ -383,7 +383,7 @@ The operator can switch any camera to `negative`, `glass_shatter`, `siren`, `veh
 
 This emulator does not claim the real VMT camera model, network, RTSP URI, ONVIF profile, codec, microphone behavior or MQTT conventions. Those remain external gates.
 
-Source is implemented on `main`; full Docker RTSP+MQTT runtime verification is still pending on the user host. See `emulator/README.md` and `MK1/test/VMT-CAMERA-EMULATOR.md`.
+Source is implemented on `main`; Docker RTSP+MQTT runtime verification passed on the user host with the four-source 6 s / 4 s-hop emulated profile. See `operator/RUNTIME-ACCEPTANCE-2026-12-04.md`, `emulator/README.md` and `MK1/test/VMT-CAMERA-EMULATOR.md`.
 
 
 ## 16. ECHO Operator experimental support increment
@@ -445,3 +445,43 @@ The first four-source 1 s-hop runtime correctly exposed scorer saturation and
 bounded `PCM_QUEUE_OVERFLOW` recovery; that profile is not used for the final
 emulated integration topology. Physical mobile Web Push still requires a
 subscribed browser on a trusted HTTPS origin matching `PUBLIC_ORIGIN`.
+
+
+## 18. Runtime acceptance — VMT-emulated vertical
+
+Runtime acceptance was executed on 2026-12-04 PET against commit
+`5b931179858b0638a0f504786da6777475d08fb8`.
+
+Result:
+
+```text
+Docker stack startup / migrations / bootstrap       PASS
+Operator gateway + PostgreSQL health                PASS
+PWA root / manifest / service worker                PASS
+DB/API authorization integration test               PASS
+authenticated SSE snapshot                          PASS
+4-source RTSP + PANNs soak (90 s)                   PASS
+worker/emulator/gateway restart count               0
+PCM_QUEUE_OVERFLOW during accepted soak             0
+GLASS_SHATTER / SIREN / VEHICLE_HORN events         PASS
+MQTT -> EMULATED_ACCEPTED persistence               PASS
+operational alert creation                          PASS
+physical mobile Web Push                            PENDING_EXTERNAL
+real VMT camera access                              NOT_PROVIDED
+```
+
+All four sources remained `ONLINE` with `stream_generation=1` and 21 analyzed
+windows each during the accepted soak. Final PCM queue depths were 0/94, 0/94,
+0/94 and 24/94 respectively, with no transport stop and no worker restart.
+
+The test host's WSL instance was observed shutting Docker down when no Windows-side
+WSL client remained active. Holding one temporary WSL session open removed that
+host-lifecycle interference; after that, the 90 s acceptance interval completed
+without a Docker stop. This is a host execution condition, not an ECHO event-path
+failure.
+
+Physical Web Push is intentionally not marked PASS because the database had zero
+enabled push subscriptions. A phone/browser on a trusted HTTPS origin must subscribe
+before provider/device delivery can be truthfully certified.
+
+Canonical evidence: `operator/RUNTIME-ACCEPTANCE-2026-12-04.md`.
