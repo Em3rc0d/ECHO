@@ -1854,3 +1854,117 @@ button {
   font-size: 11px;
   line-height: 1.6;
 }
+
+
+/* Mobile alert-first experience. Desktop Operator remains unchanged. */
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mint);
+  letter-spacing: 0.08em;
+}
+.mobile-brand b {
+  font-size: 15px;
+}
+.desktop-only {
+  display: initial;
+}
+.mobile-shell .desktop-only {
+  display: none !important;
+}
+.mobile-shell .page-heading > .badge {
+  display: none;
+}
+.mobile-shell .mobile-alerts-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.mobile-shell .mobile-alerts-panel > .section-heading,
+.mobile-shell .mobile-alerts-panel > .toolbar,
+.mobile-shell .mobile-alerts-panel > .empty {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+.mobile-shell .mobile-alerts-panel .toolbar {
+  margin-bottom: 12px;
+}
+.mobile-shell .alert-card {
+  background: #101b2c;
+  border: 1px solid #263a53;
+  border-radius: 14px;
+  padding: 18px;
+  margin-bottom: 12px;
+  box-shadow: 0 8px 24px #00000018;
+}
+.mobile-shell .alert-card h3 {
+  font-size: 18px;
+  margin: 10px 0 6px;
+}
+.mobile-shell .alert-card small {
+  font-size: 11px;
+  color: #bdcbe0;
+}
+.mobile-shell .alert-card p {
+  margin-top: 8px;
+  color: #93a7c3;
+}
+.mobile-shell .alert-card > div:last-child {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.mobile-shell .alert-card > div:last-child:has(> button:only-child) {
+  grid-template-columns: 1fr;
+}
+.mobile-shell .alert-card button {
+  min-height: 48px;
+}
+.mobile-shell .event-detail {
+  margin-top: 0;
+}
+.mobile-shell .event-detail .telemetry {
+  margin-top: 22px;
+}
+.mobile-shell .event-detail .telemetry > div {
+  padding: 12px 0;
+}
+.mobile-shell .event-detail h3 {
+  font-size: 14px;
+}
+.mobile-shell .settings-grid {
+  grid-template-columns: 1fr;
+}
+.mobile-shell .settings-grid > .panel {
+  border-radius: 14px;
+}
+@media (max-width: 760px) {
+  .mobile-shell .rail nav button {
+    max-width: 33.333%;
+  }
+  .mobile-shell .breadcrumb {
+    display: none;
+  }
+  .mobile-shell .topbar {
+    justify-content: space-between;
+  }
+  .mobile-shell main {
+    padding-top: 18px;
+  }
+  .mobile-shell .page-heading {
+    margin-bottom: 16px;
+  }
+  .mobile-shell .page-heading h1 {
+    font-size: 28px;
+  }
+  .mobile-shell .toolbar {
+    gap: 8px;
+  }
+  .mobile-shell .toolbar label {
+    flex: 1;
+  }
+  .mobile-shell .settings-grid > section:nth-child(n + 3) {
+    display: none;
+  }
+}

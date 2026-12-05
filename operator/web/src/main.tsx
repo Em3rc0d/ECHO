@@ -143,6 +143,15 @@ const percent = (n?: number) =>
 const isStale = (s: Source) =>
   !s.live?.at || (age(s.live.at) ?? Infinity) > 15 || s.live.stale;
 const canOperate = (m: Me) => m.user.role !== "viewer";
+const isMobileExperience = () =>
+  window.matchMedia("(max-width: 760px)").matches ||
+  (window.matchMedia("(display-mode: standalone)").matches &&
+    window.matchMedia("(max-width: 900px)").matches);
+const alertStateNames: Record<string, string> = {
+  NEW: "Nueva",
+  ACKNOWLEDGED: "Reconocida",
+  RESOLVED: "Resuelta",
+};
 const humanError = (code: string) =>
   ({
     SESSION_REQUIRED: "Tu sesión terminó. Vuelve a ingresar.",
@@ -417,7 +426,10 @@ function App() {
     [checking, setChecking] = useState(true),
     [data, setData] = useState<Snapshot | null>(null);
   const [connection, setConnection] = useState("CONNECTING"),
-    [page, setPage] = useState("operations"),
+    [mobile, setMobile] = useState(isMobileExperience),
+    [page, setPage] = useState(() =>
+      isMobileExperience() ? "alerts" : "operations",
+    ),
     [selected, setSelected] = useState("");
   const [search, setSearch] = useState(""),
     [activity, setActivity] = useState(false),
@@ -460,12 +472,36 @@ function App() {
       window.removeEventListener("beforeinstallprompt", install);
     };
   }, []);
+  useEffect(() => {
+    const width = window.matchMedia("(max-width: 760px)");
+    const standalone = window.matchMedia("(display-mode: standalone)");
+    const sync = () => {
+      const next =
+        width.matches ||
+        (standalone.matches &&
+          window.matchMedia("(max-width: 900px)").matches);
+      setMobile(next);
+      if (next)
+        setPage((current) =>
+          ["operations", "sources", "events"].includes(current)
+            ? "alerts"
+            : current,
+        );
+    };
+    sync();
+    width.addEventListener("change", sync);
+    standalone.addEventListener("change", sync);
+    return () => {
+      width.removeEventListener("change", sync);
+      standalone.removeEventListener("change", sync);
+    };
+  }, []);
   const notify = (err: unknown) =>
     setMessage(err instanceof Error ? err.message : String(err));
   const openEvent = async (id: string, navigate = true) => {
     try {
       setDetail(await api<Detail>(`/events/${encodeURIComponent(id)}`));
-      setPage("events");
+      if (!mobile) setPage("events");
       if (navigate)
         window.history.pushState({}, "", `/events/${encodeURIComponent(id)}`);
     } catch (err) {
@@ -684,13 +720,19 @@ function App() {
     ? Math.max(0, (now - Date.parse(data.at)) / 1000)
     : Infinity;
   const connected = connection === "LIVE" && currentDataAge < 6;
-  const nav = [
-    ["operations", "grid", "Operaciones"],
-    ["sources", "camera", "Fuentes"],
-    ["events", "pulse", "Eventos"],
-    ["alerts", "bell", "Alertas"],
-    ["settings", "settings", "Ajustes"],
-  ];
+  const nav = mobile
+    ? [
+        ["alerts", "bell", "Alertas"],
+        ["history", "pulse", "Historial"],
+        ["settings", "settings", "Ajustes"],
+      ]
+    : [
+        ["operations", "grid", "Operaciones"],
+        ["sources", "camera", "Fuentes"],
+        ["events", "pulse", "Eventos"],
+        ["alerts", "bell", "Alertas"],
+        ["settings", "settings", "Ajustes"],
+      ];
   const eventList = (events: Acoustic[]) =>
     events.length ? (
       <div className="event-list">
@@ -734,7 +776,7 @@ function App() {
       </Empty>
     );
   return (
-    <div className="shell">
+    <div className={"shell " + (mobile ? "mobile-shell" : "desktop-shell")}>
       <a href="#main" className="skip">
         Ir al contenido
       </a>
@@ -744,7 +786,7 @@ function App() {
           className="brand"
           onClick={(e) => {
             e.preventDefault();
-            changePage("operations");
+            changePage(mobile ? "alerts" : "operations");
           }}
         >
           <Icon name="wave" size={30} />
@@ -779,9 +821,16 @@ function App() {
       </aside>
       <div className="workspace">
         <header className="topbar">
-          <div className="breadcrumb">
-            Workspace <span>/</span> {nav.find((n) => n[0] === page)?.[2]}
-          </div>
+          {mobile ? (
+            <div className="mobile-brand">
+              <Icon name="wave" size={22} />
+              <b>ECHO</b>
+            </div>
+          ) : (
+            <div className="breadcrumb">
+              Workspace <span>/</span> {nav.find((n) => n[0] === page)?.[2]}
+            </div>
+          )}
           <div className="header-right">
             <Badge tone={connected ? "green" : "amber"}>
               <span className={connected ? "live-dot" : "dot"} />
@@ -821,23 +870,41 @@ function App() {
         <main id="main">
           <div className="page-heading">
             <div>
-              <span className="eyebrow">ACOUSTIC INTELLIGENCE PLATFORM</span>
+              <span className="eyebrow">
+                {mobile ? "ECHO MOBILE" : "ACOUSTIC INTELLIGENCE PLATFORM"}
+              </span>
               <h1>
-                {page === "operations"
-                  ? "Centro de operaciones"
-                  : nav.find((n) => n[0] === page)?.[2]}
+                {mobile
+                  ? page === "history"
+                    ? "Historial"
+                    : page === "settings"
+                      ? "Ajustes"
+                      : detail
+                        ? "Detalle de alerta"
+                        : "Alertas"
+                  : page === "operations"
+                    ? "Centro de operaciones"
+                    : nav.find((n) => n[0] === page)?.[2]}
               </h1>
               <p>
-                {page === "operations"
-                  ? "Cada fuente tiene una señal. Encuentra la que necesita tu atención."
-                  : "Evidencia acústica, contexto y trazabilidad por fuente."}
+                {mobile
+                  ? detail
+                    ? "Revisa qué ocurrió, de qué cámara vino y su estado."
+                    : page === "alerts"
+                      ? "Solo lo que requiere tu atención."
+                      : page === "history"
+                        ? "Alertas reconocidas y resueltas."
+                        : "Notificaciones, instalación y cuenta."
+                  : page === "operations"
+                    ? "Cada fuente tiene una señal. Encuentra la que necesita tu atención."
+                    : "Evidencia acústica, contexto y trazabilidad por fuente."}
               </p>
             </div>
             <Badge tone="blue">
               {me.user.sites.join(" / ") || "Sin sitio asignado"}
             </Badge>
           </div>
-          <div className="evidence-banner">
+          <div className={"evidence-banner " + (mobile ? "desktop-only" : "")}>
             <Icon name="pulse" />
             <div>
               <b>Entorno experimental · fuentes emuladas</b>
@@ -1558,7 +1625,9 @@ function App() {
               </div>
             </section>
           )}
-          {detail && page === "events" && (
+          {detail &&
+            (page === "events" ||
+              (mobile && ["alerts", "history"].includes(page))) && (
             <section className="panel event-detail">
               <div className="section-heading">
                 <h2>
@@ -1574,34 +1643,59 @@ function App() {
                   Cerrar detalle
                 </button>
               </div>
-              <Badge tone="blue">{origins[detail.event.origin]}</Badge>
+              <Badge tone="blue">
+                {mobile
+                  ? alertStateNames[detail.alert?.state || ""] ||
+                    "Alerta acústica"
+                  : origins[detail.event.origin]}
+              </Badge>
               <dl className="telemetry">
-                {Object.entries({
-                  Evento: detail.event.event_id,
-                  Lifecycle: detail.event.lifecycle,
-                  Inicio: detail.event.onset_utc,
-                  Fin: detail.event.end_utc || "—",
-                  Modelo: detail.event.model_version,
-                  Umbrales: detail.event.threshold_version,
-                  Sesión: detail.event.stream_session_id,
-                  "Score peak": percent(detail.event.confidence.peak),
-                }).map(([k, v]) => (
+                {Object.entries(
+                  mobile
+                    ? {
+                        Cámara: detail.event.source_id,
+                        Detección:
+                          names[detail.event.event_type] ||
+                          detail.event.event_type,
+                        Hora: new Date(
+                          detail.event.onset_utc,
+                        ).toLocaleString("es-PE"),
+                        Estado:
+                          alertStateNames[detail.alert?.state || ""] ||
+                          "Sin estado",
+                        Confianza: percent(detail.event.confidence.peak),
+                      }
+                    : {
+                        Evento: detail.event.event_id,
+                        Lifecycle: detail.event.lifecycle,
+                        Inicio: detail.event.onset_utc,
+                        Fin: detail.event.end_utc || "—",
+                        Modelo: detail.event.model_version,
+                        Umbrales: detail.event.threshold_version,
+                        Sesión: detail.event.stream_session_id,
+                        "Score peak": percent(detail.event.confidence.peak),
+                      },
+                ).map(([k, v]) => (
                   <div key={k}>
                     <dt>{k}</dt>
                     <dd>{v}</dd>
                   </div>
                 ))}
               </dl>
-              <h3>Transiciones recibidas</h3>
-              {detail.receipts.map((r) => (
-                <details key={r.lifecycle}>
-                  <summary>
-                    {r.lifecycle} · {when(r.received_at)}
-                  </summary>
-                  <pre>{JSON.stringify(r.payload, null, 2)}</pre>
-                </details>
-              ))}
-              <h3>Atención del operador</h3>
+              {!mobile && (
+                <>
+                  <h3>Transiciones recibidas</h3>
+                  {detail.receipts.map((r) => (
+                    <details key={r.lifecycle}>
+                      <summary>
+                        {r.lifecycle} · {when(r.received_at)}
+                      </summary>
+                      <pre>{JSON.stringify(r.payload, null, 2)}</pre>
+                    </details>
+                  ))}
+                </>
+              )}
+              <h3>{mobile ? "Estado de la alerta" : "Atención del operador"}</h3>
               <p>
                 {detail.alert?.state ||
                   "Este evento no tiene una alerta operativa."}
@@ -1613,14 +1707,15 @@ function App() {
               ))}
             </section>
           )}
-          {page === "alerts" && (
-            <section className="panel">
+          {page === "alerts" && !detail && (
+            <section className="panel mobile-alerts-panel">
               <div className="section-heading">
                 <div>
-                  <h2>Centro de alertas</h2>
+                  <h2>{mobile ? "Alertas activas" : "Centro de alertas"}</h2>
                   <p>
-                    La atención humana se gestiona por separado del lifecycle
-                    acústico.
+                    {mobile
+                      ? "Qué ocurrió, dónde ocurrió y qué necesita revisión."
+                      : "La atención humana se gestiona por separado del lifecycle acústico."}
                   </p>
                 </div>
                 <Badge tone="amber">{newAlerts} NUEVAS</Badge>
@@ -1670,15 +1765,20 @@ function App() {
                           {a.state}
                         </Badge>
                         <h3>{names[a.event_type]}</h3>
-                        <small>Severidad: {a.severity || "UNASSESSED"}</small>
+                        <small>
+                          {mobile
+                            ? `Cámara ${a.source_id}`
+                            : `Severidad: ${a.severity || "UNASSESSED"}`}
+                        </small>
                         <p>
-                          {short(a.source_id)} · {when(a.onset_utc)} · revisión
-                          de fuente recomendada
+                          {mobile
+                            ? `${when(a.onset_utc)} · ${alertStateNames[a.state] || a.state}`
+                            : `${short(a.source_id)} · ${when(a.onset_utc)} · revisión de fuente recomendada`}
                         </p>
                       </div>
                       <div>
                         <button onClick={() => void openEvent(a.event_id)}>
-                          Ver evidencia
+                          {mobile ? "Ver alerta" : "Ver evidencia"}
                         </button>
                         {canOperate(me) && a.state !== "RESOLVED" && (
                           <button
@@ -1708,6 +1808,41 @@ function App() {
                   Los candidatos de laboratorio no se convierten en alertas. El
                   perfil de aceptación operativa está vacío hasta cerrar los
                   gates correspondientes.
+                </Empty>
+              )}
+            </section>
+          )}
+          {page === "history" && !detail && (
+            <section className="panel mobile-alerts-panel">
+              <div className="section-heading">
+                <div>
+                  <h2>Historial de alertas</h2>
+                  <p>Alertas que ya fueron atendidas o resueltas.</p>
+                </div>
+              </div>
+              {data?.alerts.filter((a) => a.state !== "NEW").length ? (
+                data.alerts
+                  .filter((a) => a.state !== "NEW")
+                  .map((a) => (
+                    <article key={a.alert_id} className="alert-card">
+                      <div>
+                        <Badge tone="green">
+                          {alertStateNames[a.state] || a.state}
+                        </Badge>
+                        <h3>{names[a.event_type] || a.event_type}</h3>
+                        <small>Cámara {a.source_id}</small>
+                        <p>{when(a.onset_utc)}</p>
+                      </div>
+                      <div>
+                        <button onClick={() => void openEvent(a.event_id)}>
+                          Ver alerta
+                        </button>
+                      </div>
+                    </article>
+                  ))
+              ) : (
+                <Empty title="Sin historial">
+                  Las alertas reconocidas o resueltas aparecerán aquí.
                 </Empty>
               )}
             </section>
@@ -1833,7 +1968,7 @@ function App() {
                   La operación en tiempo real requiere conexión con el servidor.
                 </p>
               </section>
-              {me.user.role === "admin" && (
+              {!mobile && me.user.role === "admin" && (
                 <>
                   <section className="panel">
                     <div className="section-heading">
