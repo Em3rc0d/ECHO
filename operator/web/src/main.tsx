@@ -1742,13 +1742,13 @@ function App() {
                               }`,
                               "POST",
                             ),
-                          detail.alert.state === "NEW"
+                          detail.alert!.state === "NEW"
                             ? "Alerta reconocida."
                             : "Alerta resuelta.",
                         )
                       }
                     >
-                      {detail.alert.state === "NEW"
+                      {detail.alert!.state === "NEW"
                         ? "Reconocer alerta"
                         : "Resolver alerta"}
                     </button>
