@@ -125,6 +125,7 @@ const origins: Record<string, string> = {
   LAB_DIAGNOSTIC: "Laboratorio · diagnóstico",
   CONTROLLED_OR_UNASSESSED: "Controlado / sin aceptación operativa",
   ACCEPTED_OPERATIONAL: "Aceptación operativa autorizada",
+  EMULATED_ACCEPTED: "Simulación VMT · alerta habilitada",
 };
 const short = (s: string) => s?.replace("VMT-CAM-", "CAM ") || "—";
 const when = (s?: string | null) =>
@@ -679,7 +680,11 @@ function App() {
             <span
               className={
                 "event-icon " +
-                (e.origin === "ACCEPTED_OPERATIONAL" ? "accepted" : "")
+                (["ACCEPTED_OPERATIONAL", "EMULATED_ACCEPTED"].includes(
+                  e.origin,
+                )
+                  ? "accepted"
+                  : "")
               }
             >
               <Icon name="wave" />

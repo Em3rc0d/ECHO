@@ -66,15 +66,21 @@ type Profile = {
   model_version: string;
   threshold_version: string;
 };
-// Empty by default. Only a separately authorized upstream acceptance adapter may supply this evidence.
+type EmulatedProfile = {
+  profile_id: string;
+  site_id: string;
+  source_ids: string[];
+  event_types: string[];
+};
 const routing = JSON.parse(readFileSync(config.routingPath, "utf8")) as {
   version: string;
   approved_upstream_profiles: Profile[];
+  approved_emulated_profiles?: EmulatedProfile[];
 };
 export function originFor(e: AcousticEvent, diagnostic = false): string {
   if (diagnostic) return "LAB_DIAGNOSTIC";
   const a = e.provenance.operator_acceptance as
-    | { accepted?: boolean; profile_id?: string }
+    | { accepted?: boolean; profile_id?: string; environment?: string }
     | undefined;
   if (
     a?.accepted === true &&
@@ -88,6 +94,18 @@ export function originFor(e: AcousticEvent, diagnostic = false): string {
     )
   )
     return "ACCEPTED_OPERATIONAL";
+  if (
+    a?.accepted === true &&
+    a.environment === "EMULATED" &&
+    (routing.approved_emulated_profiles || []).some(
+      (p) =>
+        p.profile_id === a.profile_id &&
+        p.site_id === e.site_id &&
+        p.source_ids.includes(e.source_id) &&
+        p.event_types.includes(e.event_type),
+    )
+  )
+    return "EMULATED_ACCEPTED";
   return "CONTROLLED_OR_UNASSESSED";
 }
 export const descriptions: Record<string, string> = {

@@ -36,6 +36,32 @@ test("an invented upstream acceptance profile cannot authorize delivery", () => 
   );
   assert.equal(originFor(event), "CONTROLLED_OR_UNASSESSED");
 });
+test("approved VMT emulator profile is isolated to configured simulated sources", () => {
+  const provenance = {
+    lifecycle: "CONFIRMED",
+    operator_acceptance: {
+      accepted: true,
+      profile_id: "VMT-EMULATED-DEMO-v1",
+      environment: "EMULATED",
+    },
+  };
+  const accepted = parseEvent(
+    fixture({
+      source_id: "VMT-CAM-002",
+      site_id: "VMT-EMULATED",
+      provenance,
+    }),
+  );
+  assert.equal(originFor(accepted), "EMULATED_ACCEPTED");
+  const forged = parseEvent(
+    fixture({
+      source_id: "VMT-CAM-999",
+      site_id: "VMT-EMULATED",
+      provenance,
+    }),
+  );
+  assert.equal(originFor(forged), "CONTROLLED_OR_UNASSESSED");
+});
 test("reject unsupported classes and malformed lifecycle timing", () => {
   assert.throws(
     () => parseEvent(fixture({ event_type: "GUNSHOT" })),

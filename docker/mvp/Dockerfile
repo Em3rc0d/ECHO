@@ -13,8 +13,11 @@ RUN apt-get update \
 COPY pyproject.toml ./
 COPY src ./src
 
+ARG ECHO_MVP_EXTRAS=mvp-full
+ENV PIP_NO_CACHE_DIR=1
 RUN python -m pip install --upgrade pip \
-    && python -m pip install -e ".[mvp-full]"
+    && python -m pip install torch --index-url https://download.pytorch.org/whl/cpu \
+    && python -m pip install -e ".[${ECHO_MVP_EXTRAS}]"
 
 COPY . .
 

@@ -27,7 +27,10 @@ x-gateway: &gateway
   security_opt: [no-new-privileges:true]
 x-acoustic: &acoustic
   image: echo-mvp:local
-  build: {context: ., dockerfile: docker/mvp/Dockerfile}
+  build:
+    context: .
+    dockerfile: docker/mvp/Dockerfile
+    args: {ECHO_MVP_EXTRAS: 'mvp,panns'}
   working_dir: /workspace
   environment: {PYTHONUNBUFFERED: '1'}
   volumes: ['./artifacts:/workspace/artifacts', 'panns-data:/root/panns_data']
@@ -96,7 +99,25 @@ services:
     cpus: 2.0
   echo-rtsp-worker:
     <<: *acoustic
-    command: ['python', 'scripts/emulator/echo_rtsp_live_worker.py']
+    command:
+      [
+        'python',
+        'scripts/emulator/echo_rtsp_live_worker.py',
+        '--event-config',
+        '/workspace/operator/config.temporal-emulated.json',
+        '--mqtt-host',
+        'broker',
+        '--mqtt-port',
+        '1883',
+        '--event-topic',
+        'echo/events',
+        '--acceptance-profile',
+        'VMT-EMULATED-DEMO-v1',
+      ]
+    volumes:
+      - './artifacts:/workspace/artifacts'
+      - 'panns-data:/root/panns_data'
+      - './operator/config.temporal-emulated.json:/workspace/operator/config.temporal-emulated.json:ro'
     depends_on: [broker, rtsp-server, vmt-camera-emulator]
     mem_limit: ${WORKER_MEMORY_LIMIT:-6g}
     cpus: 4.0

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from importlib.resources import files
 import os
 from pathlib import Path
 import tempfile
@@ -60,12 +61,16 @@ def ensure_panns_labels(path: Path | None = None) -> Path:
             pass
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    request = Request(
-        PANNS_LABELS_URL,
-        headers={"User-Agent": "ECHO-MVP-001/panns-label-bootstrap"},
-    )
-    with urlopen(request, timeout=60) as response:  # nosec B310 - pinned HTTPS URL
-        data = response.read()
+    bundled = files("echo.modeling").joinpath("assets/class_labels_indices.csv")
+    try:
+        data = bundled.read_bytes()
+    except FileNotFoundError:
+        request = Request(
+            PANNS_LABELS_URL,
+            headers={"User-Agent": "ECHO-MVP-001/panns-label-bootstrap"},
+        )
+        with urlopen(request, timeout=60) as response:  # nosec B310 - pinned HTTPS URL
+            data = response.read()
 
     _validate_labels_bytes(data)
 

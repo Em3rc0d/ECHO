@@ -83,16 +83,25 @@ to the acoustic model.
    paste session query values into logs, issues or screenshots. Test switching
    cameras, reopening the player, invalid/expired sessions and an unauthorized
    site's media URL; permissions apply to every resource.
-3. Change `negative` to `siren`. The command response acknowledges the broker;
+3. In Settings, register Web Push on the browser/device that will receive
+   notifications. This uses VAPID and does not require `ENABLE_LAB_PUSH` for
+   simulated acoustic alerts.
+4. Change `negative` to `siren`. The command response acknowledges the broker;
    inspect subsequent MQTT camera generation/scenario for observed execution.
-4. Wait for a complete 6s window and real scoring. Inspect envelope, scores,
-   snapshot age, estimated lag, worker session and temporal lifecycle.
-5. Inspect the LAB_DIAGNOSTIC event in history. It must not create an operational
-   alert. An empty Alert Center is correct while acceptance profiles are empty.
-6. Take a camera offline, then online or restart. Observe state, staleness and
+5. Wait for a complete 6s window and real scoring. The four-source emulated profile
+   advances windows every 4 s to remain inside CPU-only scorer capacity.
+6. The worker publishes the confirmed event to `echo/events` with the
+   `VMT-EMULATED-DEMO-v1` profile. Operator must store it as
+   `EMULATED_ACCEPTED`, create an alert and enqueue a notification titled
+   **ECHO · ALERTA SIMULADA**. The notification body must state that the source
+   belongs to the VMT emulated environment.
+7. Open the notification. Its deep link must resolve to the same ECHO event and
+   show the emulated origin. With the PWA already open, the same alert must also
+   appear through the SSE snapshot path without requiring a page reload.
+8. Take a camera offline, then online or restart. Observe state, staleness and
    a new worker session. HLS playback may need reopening after a fatal media error.
-7. In Settings, register Web Push. If lab delivery is enabled, send a test. It
-   must say PRUEBA DE LABORATORIO, and deliveries show provider acceptance only.
+9. Optional: if `ENABLE_LAB_PUSH=true`, the separate manual push test must still
+   say PRUEBA DE LABORATORIO. It is not the acoustic alert path.
 
 Mobile installation and Web Push need a browser-supported secure origin. Desktop
 localhost is a local secure-context exception; a phone visiting the computer's

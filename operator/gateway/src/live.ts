@@ -98,30 +98,37 @@ export async function refreshLive() {
           ? Math.max(0, stamp - Date.parse(data.window_end_utc))
           : null,
         events: Array.isArray(data.events) ? data.events.slice(-20) : [],
-        mode: "LAB_RTSP_DIAGNOSTIC_ONLY",
+        mode:
+          data.published_target_events === true
+            ? "LAB_RTSP_EMULATED_ALERTS"
+            : "LAB_RTSP_DIAGNOSTIC_ONLY",
       };
       live.set(id, current);
-      for (const event of current.events) {
-        const candidate = event as {
-          event_id?: string;
-          provenance?: { lifecycle?: string };
-        };
-        const key =
-          typeof candidate?.event_id === "string" &&
-          candidate.provenance?.lifecycle
-            ? `${candidate.event_id}:${candidate.provenance.lifecycle}`
-            : null;
-        if (key && processedDiagnostics.has(key)) continue;
-        try {
-          await ingest(event, true);
-          if (key) {
-            if (processedDiagnostics.size >= 5000) processedDiagnostics.clear();
-            processedDiagnostics.add(key);
+      // When the worker publishes events to MQTT, that broker path is the
+      // authoritative ingestion route. Re-ingesting the same event from the
+      // snapshot as LAB_DIAGNOSTIC would create an origin identity conflict.
+      if (data.published_target_events !== true)
+        for (const event of current.events) {
+          const candidate = event as {
+            event_id?: string;
+            provenance?: { lifecycle?: string };
+          };
+          const key =
+            typeof candidate?.event_id === "string" &&
+            candidate.provenance?.lifecycle
+              ? `${candidate.event_id}:${candidate.provenance.lifecycle}`
+              : null;
+          if (key && processedDiagnostics.has(key)) continue;
+          try {
+            await ingest(event, true);
+            if (key) {
+              if (processedDiagnostics.size >= 5000) processedDiagnostics.clear();
+              processedDiagnostics.add(key);
+            }
+          } catch (err) {
+            if (!(err instanceof Rejected)) throw err;
           }
-        } catch (err) {
-          if (!(err instanceof Rejected)) throw err;
         }
-      }
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "ENOENT")
         live.set(id, {

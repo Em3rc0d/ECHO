@@ -226,7 +226,8 @@ async function snapshot(user: User) {
     alerts,
     alert_totals: Object.fromEntries(counts.map((r) => [r.state, r.count])),
     mqtt: mqttHealth,
-    boundary: "LAB / CONTROLLED · FIELD ROBUSTNESS GATE OPEN",
+    boundary:
+      "VMT EMULADO · ALERTAS DE DEMO HABILITADAS · SIN ACCESO A CÁMARAS REALES",
     capacity: "UNMEASURED",
   };
 }
@@ -293,6 +294,7 @@ app.get("/api/events", async (req) => {
           "LAB_DIAGNOSTIC",
           "CONTROLLED_OR_UNASSESSED",
           "ACCEPTED_OPERATIONAL",
+          "EMULATED_ACCEPTED",
         ])
         .optional(),
       from: z.iso.datetime().optional(),

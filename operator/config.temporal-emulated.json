@@ -1,0 +1,36 @@
+{
+  "boundary": "Runtime profile for the VMT-emulated four-source demo. Reuses controlled thresholds but reduces inference cadence to fit the measured CPU-only serialized scorer capacity. This is not controlled-validation or field calibration.",
+  "hop_seconds": 4.0,
+  "labels": {
+    "GLASS_SHATTER": {
+      "confirm_windows": 3,
+      "cooldown_seconds": 0.0,
+      "off_threshold": 0.15,
+      "on_threshold": 0.35,
+      "release_windows": 1
+    },
+    "SIREN": {
+      "confirm_windows": 1,
+      "cooldown_seconds": 0.0,
+      "off_threshold": 0.4,
+      "on_threshold": 0.6,
+      "release_windows": 1
+    },
+    "VEHICLE_HORN": {
+      "confirm_windows": 1,
+      "cooldown_seconds": 0.0,
+      "off_threshold": 0.55,
+      "on_threshold": 0.75,
+      "release_windows": 1
+    }
+  },
+  "model_benchmark": "PANNS_CNN14_HEAD",
+  "profile_id": "VMT-EMULATED-DEMO-v1",
+  "schema_version": "echo.event-threshold-config.v1",
+  "status": "EMULATED_RUNTIME_PROFILE_NOT_FIELD_CALIBRATED",
+  "threshold_version": "ECHO-VMT-EMULATED-TEMPORAL-v1",
+  "warnings": [
+    "Thresholds originate from the controlled 1 s-hop profile; this 4 s-hop runtime profile is for emulated integration demonstration only."
+  ],
+  "window_seconds": 6.0
+}

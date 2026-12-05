@@ -1,7 +1,7 @@
 # Estado actual de ECHO
 
-**Fecha de corte:** 2026-10-26  
-**Status:** `ACTIVE_SOURCE_OF_TRUTH`  
+**Fecha de corte:** 2026-12-04
+**Status:** `ACTIVE_SOURCE_OF_TRUTH / MAIN_CONSOLIDATED`
 **Execution invariant:** `DOCKER_ONLY_RUNTIME`  
 **Active MVP profile:** `ECHO-MVP-001`
 
@@ -296,7 +296,9 @@ environmental false-positive profile      OPEN
 hard-negative mining iteration            OPEN
 field/OOD acceptance policy               OPEN
 operating-envelope freeze                 OPEN
-VMT camera lab emulator                 SOURCE BUILT / RUNTIME PENDING\nreal camera branch                        EXTERNAL / OPEN
+VMT camera lab emulator                 SOURCE BUILT / ALERT PATH WIRED / DOCKER ACCEPTANCE PENDING
+real VMT camera access                     EXTERNAL / NOT PROVIDED
+Operator PWA + simulated push              SOURCE-TESTED / DOCKER ACCEPTANCE PENDING
 MVP-002 build                              BLOCKED
 MK2                                       GATED
 ```
@@ -396,3 +398,50 @@ per-source isolation and Operator diagnostics. Implementation agent ran no
 runtime/test/build/Docker/CI. See `MK1/build/operator/RTSP-STABILITY-HOTFIX.md`
 and `operator/RTSP-VALIDATION.md`. No stability/capacity PASS, acceptance change
 or enabled operational alert follows from this code delivery.
+
+
+## 17. Integrated VMT-emulated alert vertical — 2026-12-04
+
+All surviving repository work has been consolidated into `main`. The current
+product demonstration treats lack of authorized real VMT camera access as an
+external dependency, not as a missing software component.
+
+The official integrated path is now:
+
+```text
+VMT camera emulator
+  -> MediaMTX RTSP
+  -> ECHO real scorer
+  -> Temporal Event Engine
+  -> echo/events MQTT QoS 1
+  -> Operator gateway
+  -> PostgreSQL occurrence + alert
+  -> SSE to open PWA
+  -> Web Push to subscribed mobile/desktop PWA
+```
+
+The routing profile `VMT-EMULATED-DEMO-v1` is restricted to the four configured
+`VMT-EMULATED` sources and produces `EMULATED_ACCEPTED`, not
+`ACCEPTED_OPERATIONAL`. This enables a complete alert demonstration while
+preserving the statement that no field-camera acceptance has been established.
+
+The CPU-only four-source integration uses an explicit emulated runtime profile:
+6 s windows with a 4 s hop. The scientific controlled profile remains unchanged
+at its original 1 s hop; the 4 s profile is an integration/capacity choice and is
+not presented as field calibration.
+
+Source-level validation performed on the Windows checkout:
+
+```text
+Python worker syntax compile                      PASS
+Gateway contract/HLS/diagnostic unit tests       14 / 14 PASS
+Gateway TypeScript noEmit                         PASS
+Operator PWA TypeScript + Vite production build  PASS
+Bundled PANNs AudioSet labels offline test        PASS
+Docker DB/migration/bootstrap/gateway/proxy       PASS
+```
+
+The first four-source 1 s-hop runtime correctly exposed scorer saturation and
+bounded `PCM_QUEUE_OVERFLOW` recovery; that profile is not used for the final
+emulated integration topology. Physical mobile Web Push still requires a
+subscribed browser on a trusted HTTPS origin matching `PUBLIC_ORIGIN`.

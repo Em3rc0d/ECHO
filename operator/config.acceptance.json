@@ -1,4 +1,21 @@
 {
-  "version": "echo.operator.routing.v1",
-  "approved_upstream_profiles": []
+  "version": "echo.operator.routing.v2",
+  "approved_upstream_profiles": [],
+  "approved_emulated_profiles": [
+    {
+      "profile_id": "VMT-EMULATED-DEMO-v1",
+      "site_id": "VMT-EMULATED",
+      "source_ids": [
+        "VMT-CAM-001",
+        "VMT-CAM-002",
+        "VMT-CAM-003",
+        "VMT-CAM-004"
+      ],
+      "event_types": [
+        "GLASS_SHATTER",
+        "SIREN",
+        "VEHICLE_HORN"
+      ]
+    }
+  ]
 }

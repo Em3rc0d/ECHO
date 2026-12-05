@@ -27,6 +27,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from echo.runtime.event_engine import RawInference, TemporalEventEngine
+from echo.runtime.publishers import MqttEventPublisher
 from echo.runtime.signal_quality import inspect_pcm_window
 from scripts.emulator.rtsp_process import Backoff, InferenceCancelled, RtspSession, ScorerGate
 
@@ -118,8 +119,29 @@ def audio_chunks(transport, stop_event):
         yield np.frombuffer(raw, dtype="<f4")
 
 
+def route_events(events, status, publisher=None, acceptance_profile=None):
+    payloads = []
+    for event in events:
+        payload = event.to_dict()
+        if publisher is not None and acceptance_profile:
+            provenance = dict(payload.get("provenance") or {})
+            provenance["operator_acceptance"] = {
+                "accepted": True,
+                "profile_id": acceptance_profile,
+                "environment": "EMULATED",
+            }
+            payload["provenance"] = provenance
+        payloads.append(payload)
+    status.append_events(payloads)
+    if publisher is not None:
+        for payload in payloads:
+            publisher.publish(payload)
+    return payloads
+
+
 def consume_camera(row, args, scorer, gate, config, version, thresholds, stop_event,
-                   status, *, process_factory=RtspSession, startup_delay=0):
+                   status, *, process_factory=RtspSession, startup_delay=0,
+                   publisher=None, acceptance_profile=None):
     source_id = row["source_id"]
     backoff = Backoff(args.retry_seconds, args.max_retry_seconds)
     generation = status.values["stream_generation"]
@@ -167,10 +189,15 @@ def consume_camera(row, args, scorer, gate, config, version, thresholds, stop_ev
                     last_end = end
                     # Close active events AND discard pending candidates. A gap
                     # must never be bridged by later valid windows.
-                    status.append_events([event.to_dict() for event in engine.close_session(
-                        source_id=source_id, site_id=row["site_id"], stream_session_id=session,
-                        end_utc=end, model_version=scorer.model_version,
-                    )])
+                    route_events(
+                        engine.close_session(
+                            source_id=source_id, site_id=row["site_id"], stream_session_id=session,
+                            end_utc=end, model_version=scorer.model_version,
+                        ),
+                        status,
+                        publisher,
+                        acceptance_profile,
+                    )
                     status.set_phase("READING")
                     status.diagnostics(signal_quality_rejected_windows=rejected_windows,
                                        session_windows=windows)
@@ -191,11 +218,16 @@ def consume_camera(row, args, scorer, gate, config, version, thresholds, stop_ev
                     status.diagnostics(inference_seconds=round(time.monotonic() - scoring_started, 3))
                 if stop_event.is_set() or transport.done.is_set():
                     break
-                candidates = [e.to_dict() for e in engine.ingest(RawInference(
-                    source_id=source_id, site_id=row["site_id"], stream_session_id=session,
-                    window_start_utc=start, window_end_utc=end, scores=scores,
-                    model_version=scorer.model_version))]
-                status.append_events(candidates)
+                route_events(
+                    engine.ingest(RawInference(
+                        source_id=source_id, site_id=row["site_id"], stream_session_id=session,
+                        window_start_utc=start, window_end_utc=end, scores=scores,
+                        model_version=scorer.model_version,
+                    )),
+                    status,
+                    publisher,
+                    acceptance_profile,
+                )
                 windows += 1
                 last_end = end
                 status.set_phase("READING")
@@ -230,9 +262,15 @@ def consume_camera(row, args, scorer, gate, config, version, thresholds, stop_ev
             if reason == "RTSP_EOF" and code not in (None, 0, -15):
                 reason = "FFMPEG_EXIT_NONZERO"
             try:
-                status.append_events([e.to_dict() for e in engine.close_session(
-                    source_id=source_id, site_id=row["site_id"], stream_session_id=session,
-                    end_utc=last_end or now(), model_version=scorer.model_version)])
+                route_events(
+                    engine.close_session(
+                        source_id=source_id, site_id=row["site_id"], stream_session_id=session,
+                        end_utc=last_end or now(), model_version=scorer.model_version,
+                    ),
+                    status,
+                    publisher,
+                    acceptance_profile,
+                )
             except Exception as exc:
                 status.diagnostics(event_close_error_type=type(exc).__name__)
             status.attach(None)
@@ -333,6 +371,10 @@ def main():
     parser.add_argument("--panns-checkpoint", type=Path, default=ROOT / "artifacts/models/panns/Cnn14_mAP=0.431.pth")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts/live-monitor")
     parser.add_argument("--rtsp-base", default=os.environ.get("ECHO_RTSP_BASE", "rtsp://rtsp-server:8554"))
+    parser.add_argument("--mqtt-host", default=os.environ.get("ECHO_MQTT_HOST"))
+    parser.add_argument("--mqtt-port", type=int, default=int(os.environ.get("ECHO_MQTT_PORT", "1883")))
+    parser.add_argument("--event-topic", default=os.environ.get("ECHO_EVENT_TOPIC", "echo/events"))
+    parser.add_argument("--acceptance-profile", default=os.environ.get("ECHO_EMULATED_ACCEPTANCE_PROFILE"))
     parser.add_argument("--retry-seconds", type=float, default=2.0)
     parser.add_argument("--max-retry-seconds", type=float, default=30.0)
     parser.add_argument("--reset-backoff-seconds", type=float, default=30.0)
@@ -353,18 +395,39 @@ def main():
     from demo.server import build_scorer, load_thresholds
     _, benchmark, _, scorer = build_scorer(args.selection, args.panns_checkpoint, "cpu")
     config, version, thresholds = load_thresholds(args.event_config)
+    publisher = None
+    if args.acceptance_profile:
+        if not args.mqtt_host:
+            parser.error("--mqtt-host is required when --acceptance-profile is enabled")
+        publisher = MqttEventPublisher(
+            host=args.mqtt_host,
+            port=args.mqtt_port,
+            topic=args.event_topic,
+            client_id="echo-rtsp-worker",
+        )
     gate, stop_event = ScorerGate(), threading.Event()
     worker_instance = uuid4().hex
     statuses = [CameraStatus(row, args.output_dir, worker_instance) for row in rows]
+    if publisher is not None:
+        for status in statuses:
+            status.update(
+                mode="LAB_RTSP_EMULATED_ALERTS",
+                published_target_events=True,
+            )
     threads = []
     signal.signal(signal.SIGTERM, lambda *_: stop_event.set())
     signal.signal(signal.SIGINT, lambda *_: stop_event.set())
-    print(json.dumps({"mode": "LAB_RTSP_DIAGNOSTIC_ONLY", "model": benchmark,
+    mode = "LAB_RTSP_EMULATED_ALERTS" if publisher is not None else "LAB_RTSP_DIAGNOSTIC_ONLY"
+    print(json.dumps({"mode": mode, "model": benchmark,
                       "sources": len(rows), "worker_instance_id": worker_instance}), flush=True)
     for index, (row, status) in enumerate(zip(rows, statuses)):
         thread = threading.Thread(target=supervise_camera,
             args=(row, args, scorer, gate, config, version, thresholds, stop_event, status),
-            kwargs={"startup_delay": index * args.startup_stagger_seconds},
+            kwargs={
+                "startup_delay": index * args.startup_stagger_seconds,
+                "publisher": publisher,
+                "acceptance_profile": args.acceptance_profile,
+            },
             name="source-" + row["source_id"], daemon=True)
         threads.append(thread)
         thread.start()
@@ -388,6 +451,8 @@ def main():
                 status.update(state="STOPPED")
                 status.set_phase("STOPPED")
             status.safe_publish()
+        if publisher is not None:
+            publisher.close()
     return 1 if any(t.is_alive() for t in threads) or any(s.transport and not s.transport.closed for s in statuses) else 0
 
 

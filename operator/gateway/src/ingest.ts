@@ -76,7 +76,10 @@ export async function ingest(raw: unknown, diagnostic = false) {
         `UPDATE acoustic_events SET lifecycle='CLOSED',end_utc=$2,confidence=$3 WHERE event_id=$1`,
         [e.event_id, e.end_utc, e.confidence],
       );
-    if (origin === "ACCEPTED_OPERATIONAL" && lifecycle === "CONFIRMED") {
+    if (
+      ["ACCEPTED_OPERATIONAL", "EMULATED_ACCEPTED"].includes(origin) &&
+      lifecycle === "CONFIRMED"
+    ) {
       const alertId = randomUUID();
       const alert = await c.query(
         "INSERT INTO operational_alerts(alert_id,event_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING alert_id",
@@ -94,13 +97,19 @@ export async function ingest(raw: unknown, diagnostic = false) {
     JOIN user_sites us ON us.user_id=s.user_id WHERE s.enabled AND u.enabled AND us.site_id=$1`,
           [e.site_id],
         );
+        const simulated = origin === "EMULATED_ACCEPTED";
         const payload = {
-          title: "ECHO · Actividad acústica",
-          body: `${e.source_id} · ${descriptions[e.event_type]}. Revise esta fuente.`,
+          title: simulated
+            ? "ECHO · ALERTA SIMULADA"
+            : "ECHO · Actividad acústica",
+          body: simulated
+            ? `${e.source_id} · ${descriptions[e.event_type]}. Entorno VMT emulado.`
+            : `${e.source_id} · ${descriptions[e.event_type]}. Revise esta fuente.`,
           url: `/events/${encodeURIComponent(e.event_id)}`,
           tag: `event:${e.event_id}`,
           site_id: e.site_id,
           lab: false,
+          simulated,
         };
         for (const sub of subs.rows)
           await c.query(
