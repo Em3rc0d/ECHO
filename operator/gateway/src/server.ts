@@ -415,6 +415,13 @@ app.post(
             ]),
           })
           .strict(),
+        z
+          .object({
+            command: z.literal("pulse_scenario"),
+            scenario: z.enum(["glass_shatter", "siren", "vehicle_horn"]),
+            duration_seconds: z.number().min(6).max(60).default(20),
+          })
+          .strict(),
       ])
       .parse(req.body);
     await audit(req.user.user_id, "CAMERA_CONTROL_REQUESTED", source, payload);

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { db, transaction } from "./db.js";
+import { config } from "./config.js";
 import { parseEvent, originFor, descriptions } from "./contracts.js";
 export class Rejected extends Error {}
 export async function reject(topic: string, payload: Buffer, reason: string) {
@@ -80,6 +81,23 @@ export async function ingest(raw: unknown, diagnostic = false) {
       ["ACCEPTED_OPERATIONAL", "EMULATED_ACCEPTED"].includes(origin) &&
       lifecycle === "CONFIRMED"
     ) {
+      const recentIncident = await c.query(
+        `SELECT 1
+         FROM operational_alerts a
+         JOIN acoustic_events prior ON prior.event_id=a.event_id
+         WHERE prior.site_id=$1
+           AND prior.source_id=$2
+           AND prior.event_type=$3
+           AND a.created_at > now() - make_interval(secs => $4::int)
+         LIMIT 1`,
+        [
+          e.site_id,
+          e.source_id,
+          e.event_type,
+          config.alertCooldownSeconds,
+        ],
+      );
+      if (recentIncident.rowCount) return true;
       const alertId = randomUUID();
       const alert = await c.query(
         "INSERT INTO operational_alerts(alert_id,event_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING alert_id",
@@ -108,6 +126,8 @@ export async function ingest(raw: unknown, diagnostic = false) {
           url: `/events/${encodeURIComponent(e.event_id)}`,
           tag: `event:${e.event_id}`,
           site_id: e.site_id,
+          source_id: e.source_id,
+          event_type: e.event_type,
           lab: false,
           simulated,
         };

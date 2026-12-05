@@ -17,6 +17,10 @@ export const config = {
   topic: process.env.MQTT_EVENT_TOPIC || "echo/events",
   webRoot: process.env.WEB_ROOT || "/app/public",
   routingPath: process.env.ROUTING_FILE || "/app/config.acceptance.json",
+  alertCooldownSeconds: (() => {
+    const value = Number(process.env.ALERT_INCIDENT_COOLDOWN_SECONDS || "120");
+    return Number.isFinite(value) && value >= 0 && value <= 3600 ? value : 120;
+  })(),
 };
 if (config.production && !config.origin.startsWith("https://"))
   throw new Error("Production requires HTTPS");

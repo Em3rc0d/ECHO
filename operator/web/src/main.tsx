@@ -1400,11 +1400,19 @@ function App() {
                             <select
                               disabled={busy || !connected}
                               value={source.scenario || "negative"}
-                              onChange={(e) =>
-                                cameraControl({
-                                  command: "set_scenario",
-                                  scenario: e.target.value,
-                                })
+                              onChange={(e) => {
+                                const scenario = e.target.value;
+                                cameraControl(
+                                  ["glass_shatter", "siren", "vehicle_horn"].includes(
+                                    scenario,
+                                  )
+                                    ? {
+                                        command: "pulse_scenario",
+                                        scenario,
+                                        duration_seconds: 20,
+                                      }
+                                    : { command: "set_scenario", scenario },
+                                );
                               }
                             >
                               {[
@@ -1420,6 +1428,10 @@ function App() {
                               ))}
                             </select>
                           </label>
+                          <p className="microcopy">
+                            Los escenarios objetivo duran 20 s y vuelven
+                            automáticamente a negative para evitar alertas en bucle.
+                          </p>
                           <div>
                             <button
                               disabled={busy || !connected}

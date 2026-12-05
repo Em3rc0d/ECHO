@@ -13,7 +13,7 @@
     {
       "source_id": "VMT-CAM-002",
       "rtsp_path": "vmt/cam-002",
-      "scenario": "glass_shatter",
+      "scenario": "negative",
       "width": 640,
       "height": 360,
       "fps": 10
@@ -21,7 +21,7 @@
     {
       "source_id": "VMT-CAM-003",
       "rtsp_path": "vmt/cam-003",
-      "scenario": "siren",
+      "scenario": "negative",
       "width": 640,
       "height": 360,
       "fps": 10
@@ -29,7 +29,7 @@
     {
       "source_id": "VMT-CAM-004",
       "rtsp_path": "vmt/cam-004",
-      "scenario": "vehicle_horn",
+      "scenario": "negative",
       "width": 640,
       "height": 360,
       "fps": 10

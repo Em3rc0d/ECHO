@@ -24,6 +24,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIOS = {"negative", "glass_shatter", "siren", "vehicle_horn", "silence"}
+TARGET_SCENARIOS = {"glass_shatter", "siren", "vehicle_horn"}
 
 
 def utc_now() -> str:
@@ -83,6 +84,7 @@ class CameraRuntime:
     next_retry_monotonic: float = 0.0
     restart_count: int = 0
     last_exit_code: int | None = None
+    scenario_until_monotonic: float = 0.0
 
 
 class VmtCameraEmulator:
@@ -193,6 +195,25 @@ class VmtCameraEmulator:
                     self._publish_status(runtime, extra={"control_error": f"unsupported scenario: {scenario}"})
                     return
                 runtime.scenario = scenario
+                runtime.scenario_until_monotonic = 0.0
+                if runtime.desired_online:
+                    self._stop_camera(runtime, state="RECONNECTING")
+                    runtime.next_retry_monotonic = 0.0
+                self._publish_inventory()
+            elif command == "pulse_scenario":
+                scenario = str(payload.get("scenario") or "")
+                if scenario not in TARGET_SCENARIOS:
+                    self._publish_status(runtime, extra={"control_error": f"unsupported pulse scenario: {scenario}"})
+                    return
+                try:
+                    duration = float(payload.get("duration_seconds", 20.0))
+                except (TypeError, ValueError):
+                    duration = 0.0
+                if not 6.0 <= duration <= 60.0:
+                    self._publish_status(runtime, extra={"control_error": "duration_seconds must be within [6, 60]"})
+                    return
+                runtime.scenario = scenario
+                runtime.scenario_until_monotonic = time.monotonic() + duration
                 if runtime.desired_online:
                     self._stop_camera(runtime, state="RECONNECTING")
                     runtime.next_retry_monotonic = 0.0
@@ -400,6 +421,13 @@ class VmtCameraEmulator:
         self._publish_status(runtime)
 
     def _tick_camera(self, runtime: CameraRuntime, now: float) -> None:
+        if runtime.scenario_until_monotonic and now >= runtime.scenario_until_monotonic:
+            runtime.scenario = "negative"
+            runtime.scenario_until_monotonic = 0.0
+            if runtime.desired_online and runtime.process is not None:
+                self._stop_camera(runtime, state="RECONNECTING")
+                runtime.next_retry_monotonic = 0.0
+            self._publish_inventory()
         if not runtime.desired_online:
             if runtime.process is not None:
                 self._stop_camera(runtime, state="OFFLINE")
