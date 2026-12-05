@@ -1968,3 +1968,156 @@ button {
     display: none;
   }
 }
+
+
+/* Final mobile polish: incident inbox, not a miniature NOC. */
+.mobile-shell .mobile-alert-count {
+  min-width: 62px;
+  text-align: center;
+  display: grid;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: #352817;
+  border: 1px solid #7b5b27;
+}
+.mobile-shell .mobile-alert-count strong {
+  font-size: 20px;
+  line-height: 1;
+  color: #ffd27a;
+}
+.mobile-shell .mobile-alert-count span {
+  font-size: 8px;
+  color: #d8b56f;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.mobile-shell .alert-card {
+  position: relative;
+  overflow: hidden;
+}
+.mobile-shell .alert-card:before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: #6e829d;
+}
+.mobile-shell .alert-card.alert-new:before {
+  background: #f3b94f;
+}
+.mobile-shell .alert-card.alert-acknowledged:before {
+  background: #62ddbd;
+}
+.mobile-shell .alert-card-main {
+  min-width: 0;
+}
+.mobile-shell .alert-card-topline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.mobile-shell .alert-card-topline time {
+  margin-left: auto;
+  font-size: 10px;
+  color: #91a4bf;
+  font-variant-numeric: tabular-nums;
+}
+.mobile-shell .alert-type-icon {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #182941;
+  color: #8fbce8;
+  flex: 0 0 auto;
+}
+.mobile-shell .event-siren .alert-type-icon {
+  background: #382819;
+  color: #ffc96b;
+}
+.mobile-shell .event-glass_shatter .alert-type-icon {
+  background: #18302f;
+  color: #73d9ca;
+}
+.mobile-shell .event-vehicle_horn .alert-type-icon {
+  background: #202a42;
+  color: #9eb9ff;
+}
+.mobile-shell .alert-actions {
+  display: grid !important;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) !important;
+  gap: 10px;
+}
+.mobile-shell .alert-actions > button:only-child {
+  grid-column: 1 / -1;
+}
+.mobile-shell .alert-actions .primary {
+  box-shadow: 0 8px 20px #62ddbd18;
+}
+.mobile-shell .mobile-detail-actions {
+  margin-top: 18px;
+}
+.mobile-shell .mobile-detail-actions .primary {
+  width: 100%;
+  min-height: 52px;
+  font-size: 13px;
+}
+.mobile-shell .event-detail > .badge {
+  margin-bottom: 4px;
+}
+.mobile-shell .event-detail .telemetry dt {
+  font-size: 10px;
+  color: #8fa3bf;
+}
+.mobile-shell .event-detail .telemetry dd {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e2ebf8;
+}
+@media (max-width: 760px) {
+  .mobile-shell .topbar .badge {
+    display: none;
+  }
+  .mobile-shell .topbar {
+    height: 58px;
+  }
+  .mobile-shell .account {
+    min-width: 42px;
+  }
+  .mobile-shell .mobile-alerts-panel > .section-heading {
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .mobile-shell .mobile-alerts-panel > .section-heading h2 {
+    font-size: 18px;
+  }
+  .mobile-shell .mobile-alerts-panel > .section-heading p {
+    max-width: 250px;
+    font-size: 10px;
+  }
+  .mobile-shell .alert-card {
+    padding: 16px 16px 15px 18px;
+  }
+  .mobile-shell .alert-card h3 {
+    font-size: 19px;
+    margin-top: 13px;
+  }
+  .mobile-shell .alert-card p {
+    font-size: 10px;
+  }
+  .mobile-shell .rail {
+    height: 70px;
+  }
+  .mobile-shell .workspace {
+    margin-bottom: 70px;
+  }
+  .mobile-shell .rail nav button {
+    height: 54px;
+  }
+  .mobile-shell .rail nav span {
+    font-size: 9px;
+  }
+}
