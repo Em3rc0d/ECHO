@@ -136,6 +136,17 @@ const when = (s?: string | null) =>
         second: "2-digit",
       })
     : "—";
+const relativeWhen = (s?: string | null) => {
+  if (!s) return "—";
+  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(s)) / 1000));
+  if (seconds < 45) return "Ahora";
+  if (seconds < 3600) return `Hace ${Math.max(1, Math.round(seconds / 60))} min`;
+  if (seconds < 86400) return `Hace ${Math.round(seconds / 3600)} h`;
+  return new Date(s).toLocaleDateString("es-PE", {
+    day: "2-digit",
+    month: "short",
+  });
+};
 const age = (s?: string | null) =>
   s ? Math.max(0, Math.round((Date.now() - Date.parse(s)) / 1000)) : null;
 const percent = (n?: number) =>
@@ -723,6 +734,8 @@ function App() {
     data?.sources.filter((s) => s.live?.state === "ONLINE" && !isStale(s))
       .length || 0;
   const newAlerts = data?.alert_totals.NEW || 0;
+  const activeAlerts =
+    data?.alerts.filter((a) => a.state !== "RESOLVED").length || 0;
   const currentDataAge = data
     ? Math.max(0, (now - Date.parse(data.at)) / 1000)
     : Infinity;
@@ -1704,14 +1717,49 @@ function App() {
               )}
               <h3>{mobile ? "Estado de la alerta" : "Atención del operador"}</h3>
               <p>
-                {detail.alert?.state ||
-                  "Este evento no tiene una alerta operativa."}
+                {mobile
+                  ? alertStateNames[detail.alert?.state || ""] ||
+                    "Sin alerta operativa"
+                  : detail.alert?.state ||
+                    "Este evento no tiene una alerta operativa."}
               </p>
-              {detail.history.map((h, i) => (
-                <p key={i}>
-                  {when(h.created_at)} · {h.action}
-                </p>
-              ))}
+              {mobile &&
+                detail.alert &&
+                canOperate(me) &&
+                detail.alert.state !== "RESOLVED" && (
+                  <div className="mobile-detail-actions">
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(
+                          () =>
+                            api(
+                              `/alerts/${detail.alert!.alert_id}/${
+                                detail.alert!.state === "NEW"
+                                  ? "acknowledge"
+                                  : "resolve"
+                              }`,
+                              "POST",
+                            ),
+                          detail.alert.state === "NEW"
+                            ? "Alerta reconocida."
+                            : "Alerta resuelta.",
+                        )
+                      }
+                    >
+                      {detail.alert.state === "NEW"
+                        ? "Reconocer alerta"
+                        : "Resolver alerta"}
+                    </button>
+                  </div>
+                )}
+              {!mobile &&
+                detail.history.map((h, i) => (
+                  <p key={i}>
+                    {when(h.created_at)} · {h.action}
+                  </p>
+                ))}
             </section>
           )}
           {page === "alerts" && !detail && (
@@ -1725,67 +1773,98 @@ function App() {
                       : "La atención humana se gestiona por separado del lifecycle acústico."}
                   </p>
                 </div>
-                <Badge tone="amber">{newAlerts} NUEVAS</Badge>
+                {mobile ? (
+                  <div className="mobile-alert-count">
+                    <strong>{activeAlerts}</strong>
+                    <span>{activeAlerts === 1 ? "activa" : "activas"}</span>
+                  </div>
+                ) : (
+                  <Badge tone="amber">{newAlerts} NUEVAS</Badge>
+                )}
               </div>
-              <div className="toolbar">
-                <label>
-                  Estado
-                  <select
-                    value={filters.alertState || ""}
-                    onChange={(e) =>
-                      setFilters({ ...filters, alertState: e.target.value })
-                    }
-                  >
-                    <option value="">Todos</option>
-                    {["NEW", "ACKNOWLEDGED", "RESOLVED"].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Cámara
-                  <select
-                    value={filters.alertSource || ""}
-                    onChange={(e) =>
-                      setFilters({ ...filters, alertSource: e.target.value })
-                    }
-                  >
-                    <option value="">Todas</option>
-                    {data?.sources.map((s) => (
-                      <option key={s.source_id}>{s.source_id}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+              {!mobile && (
+                <div className="toolbar">
+                  <label>
+                    Estado
+                    <select
+                      value={filters.alertState || ""}
+                      onChange={(e) =>
+                        setFilters({ ...filters, alertState: e.target.value })
+                      }
+                    >
+                      <option value="">Todos</option>
+                      {["NEW", "ACKNOWLEDGED", "RESOLVED"].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Cámara
+                    <select
+                      value={filters.alertSource || ""}
+                      onChange={(e) =>
+                        setFilters({ ...filters, alertSource: e.target.value })
+                      }
+                    >
+                      <option value="">Todas</option>
+                      {data?.sources.map((s) => (
+                        <option key={s.source_id}>{s.source_id}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
               {data?.alerts.length ? (
                 data.alerts
                   .filter(
                     (a) =>
+                      (mobile ? a.state !== "RESOLVED" : true) &&
                       (!filters.alertState || filters.alertState === a.state) &&
                       (!filters.alertSource ||
                         filters.alertSource === a.source_id),
                   )
                   .map((a) => (
-                    <article key={a.alert_id} className="alert-card">
-                      <div>
-                        <Badge tone={a.state === "NEW" ? "amber" : "green"}>
-                          {a.state}
-                        </Badge>
-                        <h3>{names[a.event_type]}</h3>
+                    <article
+                      key={a.alert_id}
+                      className={`alert-card alert-${a.state.toLowerCase()} event-${a.event_type.toLowerCase()}`}
+                    >
+                      <div className="alert-card-main">
+                        <div className="alert-card-topline">
+                          {mobile && (
+                            <span className="alert-type-icon">
+                              <Icon
+                                name={
+                                  a.event_type === "SIREN"
+                                    ? "bell"
+                                    : a.event_type === "VEHICLE_HORN"
+                                      ? "wave"
+                                      : "pulse"
+                                }
+                              />
+                            </span>
+                          )}
+                          <Badge tone={a.state === "NEW" ? "amber" : "green"}>
+                            {mobile
+                              ? alertStateNames[a.state] || a.state
+                              : a.state}
+                          </Badge>
+                          {mobile && <time>{relativeWhen(a.onset_utc)}</time>}
+                        </div>
+                        <h3>{names[a.event_type] || a.event_type}</h3>
                         <small>
                           {mobile
-                            ? `Cámara ${a.source_id}`
+                            ? a.source_id
                             : `Severidad: ${a.severity || "UNASSESSED"}`}
                         </small>
                         <p>
                           {mobile
-                            ? `${when(a.onset_utc)} · ${alertStateNames[a.state] || a.state}`
+                            ? `Detectado a las ${when(a.onset_utc)}`
                             : `${short(a.source_id)} · ${when(a.onset_utc)} · revisión de fuente recomendada`}
                         </p>
                       </div>
-                      <div>
+                      <div className="alert-actions">
                         <button onClick={() => void openEvent(a.event_id)}>
-                          {mobile ? "Ver alerta" : "Ver evidencia"}
+                          {mobile ? "Detalles" : "Ver evidencia"}
                         </button>
                         {canOperate(me) && a.state !== "RESOLVED" && (
                           <button
@@ -1811,10 +1890,10 @@ function App() {
                     </article>
                   ))
               ) : (
-                <Empty title="Sin alertas operativas">
-                  Los candidatos de laboratorio no se convierten en alertas. El
-                  perfil de aceptación operativa está vacío hasta cerrar los
-                  gates correspondientes.
+                <Empty title={mobile ? "Todo tranquilo" : "Sin alertas operativas"}>
+                  {mobile
+                    ? "No hay alertas activas que requieran tu atención."
+                    : "Los candidatos de laboratorio no se convierten en alertas. El perfil de aceptación operativa está vacío hasta cerrar los gates correspondientes."}
                 </Empty>
               )}
             </section>
@@ -1833,12 +1912,15 @@ function App() {
                   .map((a) => (
                     <article key={a.alert_id} className="alert-card">
                       <div>
-                        <Badge tone="green">
-                          {alertStateNames[a.state] || a.state}
-                        </Badge>
+                        <div className="alert-card-topline">
+                          <Badge tone="green">
+                            {alertStateNames[a.state] || a.state}
+                          </Badge>
+                          <time>{relativeWhen(a.onset_utc)}</time>
+                        </div>
                         <h3>{names[a.event_type] || a.event_type}</h3>
-                        <small>Cámara {a.source_id}</small>
-                        <p>{when(a.onset_utc)}</p>
+                        <small>{a.source_id}</small>
+                        <p>Detectado a las {when(a.onset_utc)}</p>
                       </div>
                       <div>
                         <button onClick={() => void openEvent(a.event_id)}>
