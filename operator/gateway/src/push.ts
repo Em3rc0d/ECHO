@@ -112,7 +112,7 @@ export async function deliverPush() {
           Math.floor((new Date(row.expires_at).getTime() - Date.now()) / 1000),
         ),
         timeout: 10000,
-        urgency: "normal",
+        urgency: "high",
       },
     );
     await db.query(

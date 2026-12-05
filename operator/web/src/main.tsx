@@ -617,6 +617,29 @@ function App() {
     await api("/push/subscriptions", "POST", sub.toJSON());
     await loadSettings();
   };
+  const testLocalNotification = async () => {
+    if (
+      !("Notification" in window) ||
+      !("serviceWorker" in navigator)
+    )
+      throw new Error("Este navegador no admite notificaciones del sistema.");
+    if (Notification.permission !== "granted")
+      throw new Error(
+        "El permiso del sistema no está concedido. Activa notificaciones primero.",
+      );
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification("ECHO · PRUEBA EN ESTE TELÉFONO", {
+      body: "Si ves este banner, Android/Chrome permite notificaciones para ECHO.",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: "echo-local-test-" + Date.now(),
+      renotify: true,
+      requireInteraction: true,
+      silent: false,
+      vibrate: [200, 100, 200],
+      data: { url: "/?lab=push" },
+    });
+  };
   const disablePush = async () => {
     if (!("serviceWorker" in navigator)) return;
     const reg = await navigator.serviceWorker.getRegistration();
@@ -1704,6 +1727,18 @@ function App() {
                     }
                   >
                     Activar notificaciones
+                  </button>
+                  <button
+                    disabled={busy || !me.push_ready}
+                    onClick={() =>
+                      void act(
+                        testLocalNotification,
+                        "Prueba local enviada al sistema de notificaciones.",
+                        false,
+                      )
+                    }
+                  >
+                    Probar banner en este teléfono
                   </button>
                   <button
                     disabled={busy}
