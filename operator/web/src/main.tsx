@@ -1480,7 +1480,7 @@ function App() {
                                       }
                                     : { command: "set_scenario", scenario },
                                 );
-                              }
+                              }}
                             >
                               {[
                                 "negative",
