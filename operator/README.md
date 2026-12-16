@@ -1,6 +1,6 @@
 # ECHO Operator · MK1 VMT-emulated operations platform
 
-**IMPLEMENTED / SOURCE-TESTED / DOCKER ACCEPTANCE IN PROGRESS**
+**IMPLEMENTED / RUNTIME-ACCEPTED VMT-EMULATED VERTICAL / MOBILE PUSH OBSERVED**
 
 ECHO Operator is the mobile/desktop PWA for the current MK1 vertical. Because
 authorized access to the real VMT security cameras was not provided, the official
@@ -62,7 +62,7 @@ unverified; the reported CAM-003 exit-1 root cause is still unknown.
 | gateway/src/server.ts | Session/site authorization, REST/SSE, authenticated HLS proxy |
 | gateway/src/push.ts | VAPID, transactional outbox, TTL, retries, provider result |
 | db/migrations | Hashed, locked, transactional schema migrations |
-| web/src | Responsive dark command center, real envelope/scores, camera control, history |
+| web/src | Desktop command center plus alert-first mobile PWA (Alertas / Historial / Ajustes) |
 | web/public | Installable manifest, icons, safe offline surface, push/deep links |
 | docker | Local reverse proxy, optional HTTPS VPS proxy, bounded private broker |
 
@@ -72,3 +72,26 @@ Android native application. No mandatory paid service. No capacity certification
 Source registration does not dynamically configure the inherited RTSP worker.
 Adding ingestion beyond the four lab cameras requires an explicit camera config,
 credentials review and per-source acceptance/measurement work.
+
+
+## Mobile / HTTPS follow-up
+
+A real Android/Chrome handset received ECHO Web Push notifications over trusted
+HTTPS on 2026-12-05. The same test exposed an emulator-driven notification storm,
+which is now contained by negative defaults, 20-second target pulses and a
+120-second same-source/type incident cooldown.
+
+For a stable public origin, use the named-tunnel overlay:
+
+```text
+compose.operator.https.yaml
+```
+
+and follow:
+
+```text
+operator/HTTPS-MOBILE-RUNBOOK.md
+```
+
+Temporary `trycloudflare.com` Quick Tunnel URLs are development-only and are
+not persisted as the product URL.

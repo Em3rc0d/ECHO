@@ -1,6 +1,6 @@
 # Estado actual de ECHO
 
-**Fecha de corte:** 2026-12-04
+**Fecha de corte:** 2026-12-05
 **Status:** `ACTIVE_SOURCE_OF_TRUTH / MAIN_CONSOLIDATED`
 **Execution invariant:** `DOCKER_ONLY_RUNTIME`  
 **Active MVP profile:** `ECHO-MVP-001`
@@ -298,7 +298,7 @@ field/OOD acceptance policy               OPEN
 operating-envelope freeze                 OPEN
 VMT camera lab emulator                   RUNTIME ACCEPTED / 4-SOURCE CPU PROFILE
 real VMT camera access                     EXTERNAL / NOT PROVIDED
-Operator PWA + simulated alerts            RUNTIME ACCEPTED / PHYSICAL WEB PUSH PENDING
+Operator PWA + simulated alerts            RUNTIME ACCEPTED / PHYSICAL WEB PUSH OBSERVED
 MVP-002 build                              BLOCKED
 MK2                                       GATED
 ```
@@ -485,3 +485,94 @@ enabled push subscriptions. A phone/browser on a trusted HTTPS origin must subsc
 before provider/device delivery can be truthfully certified.
 
 Canonical evidence: `operator/RUNTIME-ACCEPTANCE-2026-12-04.md`.
+
+
+## 19. Physical mobile Web Push follow-up — 2026-12-05
+
+A real Android/Chrome handset subscribed to the ECHO PWA over a trusted HTTPS
+Cloudflare Tunnel origin.
+
+Observed path:
+
+```text
+VMT-emulated camera
+-> RTSP
+-> real PANNs inference
+-> Temporal Event Engine
+-> MQTT QoS 1
+-> PostgreSQL / EMULATED_ACCEPTED
+-> operational alert
+-> Web Push provider
+-> Android/Chrome system notification
+```
+
+Provider delivery rows reached `PROVIDER_ACCEPTED` with HTTP `201`, and the
+user physically observed repeated ECHO notifications on the phone. That means the
+previously external device-receipt gate was crossed.
+
+The test also exposed an alert-fatigue defect: emulated target fixtures were
+looping indefinitely, creating distinct confirmed event IDs that each generated a
+new operational alert and Push. This was a product bug, not a phone issue.
+
+Containment merged to `main`:
+
+```text
+all emulator defaults            negative
+target test scenario             20 s pulse -> automatic negative
+incident alert cooldown          120 s / same site + source + event type
+raw acoustic event history       preserved
+operator alert/push storm        suppressed
+```
+
+The phone subscription was disabled after the test while the behavior was being
+corrected. Physical receipt was observed; Push is not claimed as continuously
+enabled or production-certified.
+
+## 20. Mobile product split
+
+The PWA now has two information architectures from the same backend.
+
+Desktop Operator:
+
+```text
+Operaciones · Fuentes · Eventos · Alertas · Ajustes
+```
+
+Phone / compact installed PWA:
+
+```text
+Alertas · Historial · Ajustes
+```
+
+Mobile opens on active alerts and intentionally hides camera grids, score
+thresholds, MQTT/RTSP diagnostics and worker telemetry. Alert cards prioritize:
+
+```text
+what happened
+camera/source
+time
+alert state
+Details / Recognize / Resolve
+```
+
+Resolved items move to mobile history. Detailed model/session/receipt diagnostics
+remain a desktop concern.
+
+## 21. Canonical HTTPS deployment
+
+Temporary `trycloudflare.com` Quick Tunnel hostnames are explicitly
+non-canonical and may expire.
+
+The repository now includes:
+
+```text
+compose.operator.https.yaml
+operator/HTTPS-MOBILE-RUNBOOK.md
+```
+
+for a remotely managed named Cloudflare Tunnel with a fixed hostname. The tunnel
+token remains a secret and is never committed. Only the Operator HTTP gateway is
+exposed; PostgreSQL, MQTT and RTSP remain private.
+
+The fixed public hostname is deployment-specific and must exactly match
+`PUBLIC_ORIGIN`.

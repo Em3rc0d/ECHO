@@ -10,7 +10,7 @@
 
 ```text
 VMT-EMULATED RUNTIME VERTICAL     PASS
-PHYSICAL MOBILE WEB PUSH          PENDING_EXTERNAL
+PHYSICAL MOBILE WEB PUSH          PASS (FOLLOW-UP 2026-12-05)
 REAL VMT CAMERA ACCESS            NOT_PROVIDED
 ```
 
@@ -48,7 +48,7 @@ The accepted runtime path is:
 | Target classes | PASS | live GLASS_SHATTER, SIREN and VEHICLE_HORN events observed |
 | MQTT ingest | PASS | new runtime events persisted as `EMULATED_ACCEPTED` |
 | Alert creation | PASS | matching `operational_alerts` rows created in state `NEW` |
-| Physical Web Push | PENDING_EXTERNAL | `push_subscriptions` contained 0 enabled subscriptions |
+| Physical Web Push | PASS (FOLLOW-UP) | real Android/Chrome subscription; provider HTTP 201 and system notifications physically observed on 2026-12-05 |
 | Real VMT cameras | NOT_PROVIDED | access was not supplied; emulator is the explicit integration substitute |
 
 ## Four-source soak
@@ -113,21 +113,36 @@ Docker stops during accepted interval = 0
 This is a condition of this Windows/WSL test host. A normal long-running Linux
 server deployment does not rely on WSL idle lifetime.
 
-## Remaining external acceptance
+## Physical mobile Web Push follow-up — 2026-12-05
 
-Web Push implementation, VAPID configuration, service worker and push delivery
-worker exist, but end-device delivery cannot be certified without an actual
-browser subscription. The database contained no push subscription during this
-acceptance run.
+A real Android/Chrome phone was subsequently subscribed over a trusted HTTPS
+Cloudflare Tunnel origin. ECHO delivery rows reached `PROVIDER_ACCEPTED` with
+HTTP `201`, and the user observed ECHO notifications in the Android system UI.
 
-To close that final external gate:
+This follow-up exposed an alert-storm defect in the emulator demo: target fixtures
+were being looped indefinitely, so a closed acoustic occurrence could be followed
+by a newly confirmed occurrence with a new event ID, producing another alert and
+another Push.
 
-1. expose Operator through a trusted HTTPS origin;
-2. open/install the PWA on the phone;
-3. grant notifications, creating a real push subscription;
-4. trigger a VMT-emulated target event;
-5. verify the phone receives **ECHO · ALERTA SIMULADA** and its deep link opens
-   the same event.
+The correction is now on `main`:
 
-This pending item does not block acceptance of the server/MQTT/Operator/emulated
-camera runtime vertical itself.
+```text
+emulated camera defaults          negative
+target scenarios                  20 s pulse, then automatic negative
+same source/type alert cooldown   120 s default
+raw event evidence                retained
+```
+
+The user's Push subscription was disabled after the storm while the fix was
+applied. Therefore the correct statement is:
+
+```text
+physical Android/Chrome Web Push receipt  OBSERVED / PASS
+continuous production Push operation      NOT CERTIFIED
+real VMT camera field acceptance           NOT PROVIDED
+```
+
+For stable HTTPS, do not use an account-less Quick Tunnel as deployment identity.
+Use `compose.operator.https.yaml` and
+`operator/HTTPS-MOBILE-RUNBOOK.md` with a named Cloudflare Tunnel and fixed
+hostname.

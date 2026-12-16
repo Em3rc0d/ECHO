@@ -1,0 +1,24 @@
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    command:
+      [
+        "tunnel",
+        "--no-autoupdate",
+        "run",
+        "--token-file",
+        "/run/secrets/cloudflare_tunnel_token",
+      ]
+    secrets: [cloudflare_tunnel_token]
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks: [core, egress]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+secrets:
+  cloudflare_tunnel_token:
+    file: "${CLOUDFLARE_TUNNEL_TOKEN_PATH:-./operator/secrets/cloudflare_tunnel_token}"
