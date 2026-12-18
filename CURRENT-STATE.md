@@ -1,9 +1,12 @@
 # Estado actual de ECHO
 
-**Fecha de corte:** 2026-12-05
-**Status:** `ACTIVE_SOURCE_OF_TRUTH / MAIN_CONSOLIDATED`
+**Fecha de corte:** 2026-12-18
+**Status:** `POST_UNIVERSITY_FREEZE / MVP_EVIDENCE_PRESERVED`
+**Academic lifecycle:** `COMPLETED` — la obligación universitaria terminó el 2026-12-18; el professor demo queda como evidencia histórica, no como backlog activo.
 **Execution invariant:** `DOCKER_ONLY_RUNTIME`  
-**Active MVP profile:** `ECHO-MVP-001`
+**Frozen MVP profile:** `ECHO-MVP-001`
+
+**Post-university decision:** no ampliar clases, UI ni arquitectura por inercia. El MVP de tres clases se conserva como evidencia reproducible de Applied AI. Una reactivación técnica requiere nueva evidencia para el gate de robustez ambiental/field (#53); hasta entonces no se hacen claims de field readiness ni producción.
 
 ## 1. Promise
 
